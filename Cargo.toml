@@ -1,0 +1,29 @@
+[package]
+name = "imessage-ollama-bridge"
+version = "0.1.0"
+edition = "2024"
+description = "A lightweight bridge between BlueBubbles (iMessage) and a local Ollama instance"
+
+[dependencies]
+# Async runtime — the foundation of async Rust. Nearly every async project uses tokio.
+tokio = { version = "1", features = ["full"] }
+
+# Web framework — axum is built by the tokio team, so it integrates naturally.
+# It's the modern choice over older frameworks like actix-web or rocket.
+axum = { version = "0.8", features = ["json", "macros"] }
+
+# HTTP client — for calling BlueBubbles and Ollama APIs.
+reqwest = { version = "0.13.2", features = ["json"] }
+
+# Serde is THE serialization framework in Rust. You'll use it everywhere.
+# Derive macros let you annotate structs to auto-generate JSON parsing.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Logging — tracing is the async-aware logging framework (preferred over `log` crate).
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# For loading config from environment variables / .env files.
+dotenvy = "0.15"
+log = "0.4.29"
