@@ -1,19 +1,25 @@
+use reqwest::Client;
 use serde::{Deserialize, Serialize};
 
-use crate::state::AppState;
+pub struct OllamaConfig {
+    pub url: String,
+    pub model: String,
+    pub system_prompt: String,
+}
 
 pub async fn query_ollama(
-    state: &AppState,
+    http_client: &Client,
+    config: &OllamaConfig,
     user_message: &str,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    let url = format!("{}/api/chat", state.config.ollama_url);
+    let url = format!("{}/api/chat", config.url);
 
     let request = OllamaChatRequest {
-        model: state.config.ollama_model.clone(),
+        model: config.model.clone(),
         messages: vec![
             OllamaChatMessage {
                 role: "system".to_string(),
-                content: state.config.system_prompt.clone(),
+                content: config.system_prompt.clone(),
             },
             OllamaChatMessage {
                 role: "user".to_string(),
@@ -23,8 +29,7 @@ pub async fn query_ollama(
         stream: false,
     };
 
-    let response = state
-        .http_client
+    let response = http_client
         .post(&url)
         .json(&request)
         .send()
@@ -36,21 +41,19 @@ pub async fn query_ollama(
     Ok(response.message.content)
 }
 
-/// Request body for Ollama's /api/chat endpoint.
 #[derive(Debug, Serialize)]
 struct OllamaChatRequest {
     model: String,
     messages: Vec<OllamaChatMessage>,
-    stream: bool, // false = get the complete response in one shot
+    stream: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct OllamaChatMessage {
-    role: String, // "system", "user", or "assistant"
+    role: String,
     content: String,
 }
 
-/// Response from Ollama's /api/chat endpoint (non-streaming).
 #[derive(Debug, Deserialize)]
 struct OllamaChatResponse {
     message: OllamaChatMessage,

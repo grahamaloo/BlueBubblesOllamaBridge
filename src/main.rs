@@ -1,76 +1,90 @@
 // =============================================================================
-// iMessage ↔ Ollama Bridge
+// PingOllama
 // =============================================================================
 //
 // Architecture:
 //
-//   iPhone (iMessage) → BlueBubbles Server (Mac) → webhook POST → this bridge → Ollama
-//                                                                    ↓
-//   iPhone (iMessage) ← BlueBubbles Server (Mac) ← REST API call ← this bridge
+//   [Messaging Platform] → MessagingService::run() → mpsc channel → bridge loop → Ollama
+//                                                                        ↓
+//   [Messaging Platform] ← MessageSender::send_message()            ← bridge loop
 //
-mod bluebubbles;
+mod bridge;
 mod config;
-mod handler;
+mod messaging;
 mod ollama;
-mod state;
 
-use axum::{Router, routing::get, routing::post};
 use reqwest::Client;
-use std::sync::Arc;
-use tracing::info;
+use tracing::{error, info};
 
-use crate::config::Config;
-use crate::handler::handle_webhook;
-use crate::state::AppState;
-
-/// Simple health check — useful for verifying the bridge is running.
-async fn health() -> &'static str {
-    "imessage-ollama-bridge is running"
-}
+use crate::config::{Config, MessagingBackend};
+use crate::messaging::bluebubbles::{BlueBubblesConfig, BlueBubblesService};
+use crate::messaging::{IncomingMessage, MessagingService};
+use crate::ollama::OllamaConfig;
 
 #[tokio::main]
 async fn main() {
-    // Load .env file if present (does nothing if file doesn't exist)
     dotenvy::dotenv().ok();
 
-    // Initialize the tracing subscriber for structured logging.
-    // Reads RUST_LOG env var for filter level (e.g., RUST_LOG=debug).
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::from_default_env()
-                .add_directive("imessage_ollama_bridge=info".parse().unwrap()),
+                .add_directive("ping_ollama=info".parse().unwrap()),
         )
         .init();
 
     let config = Config::from_env();
-    let bind_addr = format!("{}:{}", config.bridge_host, config.bridge_port);
+    let http_client = Client::new();
 
-    info!(
-        ollama_url = %config.ollama_url,
-        ollama_model = %config.ollama_model,
-        bluebubbles_url = %config.bluebubbles_url,
-        "Starting iMessage ↔ Ollama bridge"
-    );
-
-    let state = AppState {
-        config: Arc::new(config),
-        http_client: Client::new(),
+    let ollama_config = OllamaConfig {
+        url: config.bridge.ollama_url,
+        model: config.bridge.ollama_model,
+        system_prompt: config.bridge.system_prompt,
     };
 
-    let app = Router::new()
-        .route("/webhook", post(handle_webhook))
-        .route("/health", get(health))
-        .with_state(state);
-
-    let listener = tokio::net::TcpListener::bind(&bind_addr)
-        .await
-        .expect("Failed to bind to address");
-
-    info!(address = %bind_addr, "Bridge is listening");
     info!(
-        "Configure BlueBubbles webhook to POST to: http://<this-host>:{}/webhook",
-        bind_addr.split(':').next_back().unwrap_or("8090")
+        ollama_url = %ollama_config.url,
+        ollama_model = %ollama_config.model,
+        "Starting PingOllama"
     );
 
-    axum::serve(listener, app).await.expect("Server error");
+    // Build the messaging service based on the configured backend
+    match config.messaging {
+        MessagingBackend::BlueBubbles {
+            server_url,
+            password,
+            listen_host,
+            listen_port,
+        } => {
+            let service = BlueBubblesService::new(
+                BlueBubblesConfig {
+                    server_url,
+                    password,
+                    listen_host,
+                    listen_port,
+                },
+                http_client.clone(),
+            );
+
+            run_with_service(service, &ollama_config, &http_client).await;
+        }
+    }
+}
+
+/// Wire up a messaging service with the bridge orchestrator and run both concurrently.
+async fn run_with_service(
+    service: impl MessagingService,
+    ollama_config: &OllamaConfig,
+    http_client: &Client,
+) {
+    let sender = service.sender();
+    let (tx, rx) = tokio::sync::mpsc::channel::<IncomingMessage>(100);
+
+    tokio::select! {
+        result = service.run(tx) => {
+            error!("Messaging service exited: {:?}", result);
+        }
+        _ = bridge::run_bridge(rx, sender, ollama_config, http_client) => {
+            error!("Bridge loop exited unexpectedly");
+        }
+    }
 }

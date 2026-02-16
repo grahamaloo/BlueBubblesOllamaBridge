@@ -1,8 +1,8 @@
 [package]
-name = "imessage-ollama-bridge"
+name = "ping-ollama"
 version = "0.1.0"
 edition = "2024"
-description = "A lightweight bridge between BlueBubbles (iMessage) and a local Ollama instance"
+description = "A messaging-agnostic bridge to a local Ollama instance"
 
 [dependencies]
 # Async runtime — the foundation of async Rust. Nearly every async project uses tokio.
