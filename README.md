@@ -9,6 +9,7 @@ A messaging-agnostic bridge to a locally-hosted LLM (via Ollama). Any messaging 
 
 Currently supported backends:
 - **BlueBubbles** (iMessage)
+- **Slack** (via Socket Mode)
 
 ## Prerequisites
 
@@ -21,6 +22,13 @@ Currently supported backends:
 - A **Mac** (physical or VM) running [BlueBubbles Server](https://bluebubbles.app/)
 - BlueBubbles needs to be signed in to an iMessage-capable Apple ID
 - Enable the REST API in BlueBubbles settings and set a password
+
+### Slack
+
+- A [Slack app](https://api.slack.com/apps) with **Socket Mode** enabled
+- A **Bot Token** (`xoxb-...`) with scopes: `chat:write`, `channels:history`
+- An **App-Level Token** (`xapp-...`) with the `connections:write` scope
+- Event subscriptions enabled with `message.channels` (and optionally `message.groups`, `message.im`)
 
 ## Setup
 
@@ -59,6 +67,13 @@ Set these via environment variables or a `.env` file.
 | `BRIDGE_HOST` | No | `0.0.0.0` | Host to bind the webhook listener |
 | `BRIDGE_PORT` | No | `8090` | Port to bind the webhook listener |
 
+### Slack settings
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SLACK_BOT_TOKEN` | Yes | — | Bot User OAuth Token (`xoxb-...`) |
+| `SLACK_APP_TOKEN` | Yes | — | App-Level Token (`xapp-...`) with `connections:write` scope |
+
 ### Configure BlueBubbles Webhook
 
 In BlueBubbles Server settings:
@@ -70,6 +85,16 @@ In BlueBubbles Server settings:
 3. Save
 
 If BlueBubbles and this bridge are on different machines, make sure the bridge host is reachable from the Mac (adjust firewalls as needed).
+
+### Configure Slack App
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps) and create a new app (or select an existing one)
+2. **Socket Mode** — enable it in the left sidebar
+3. **OAuth & Permissions** — add bot scopes: `chat:write`, `channels:history`
+4. **Event Subscriptions** — enable and subscribe to bot events: `message.channels`
+5. **Install to Workspace** — install the app and copy the Bot Token (`xoxb-...`)
+6. **Basic Information → App-Level Tokens** — generate a token with `connections:write` scope (`xapp-...`)
+7. **Invite the bot** to a channel in Slack: `/invite @YourBotName`
 
 ## Architecture
 
@@ -88,3 +113,4 @@ To add a new backend, implement `MessagingService` and `MessageSender`, add a va
 - **Custom error types**: Replace `Box<dyn Error>` with a proper error enum using `thiserror`
 - **Add tests**: Rust has built-in test support — `#[cfg(test)]` modules with `#[test]` functions
 - **More backends**: Discord, Telegram, Signal, etc.
+- **Slack threads**: Reply in-thread instead of top-level channel messages
