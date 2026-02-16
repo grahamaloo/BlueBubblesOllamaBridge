@@ -14,6 +14,10 @@ pub enum MessagingBackend {
         listen_host: String,
         listen_port: u16,
     },
+    Slack {
+        bot_token: String,
+        app_token: String,
+    },
 }
 
 pub struct Config {
@@ -39,6 +43,12 @@ impl Config {
                     .unwrap_or_else(|_| "8090".to_string())
                     .parse()
                     .expect("BRIDGE_PORT must be a valid port number"),
+            },
+            "slack" => MessagingBackend::Slack {
+                bot_token: std::env::var("SLACK_BOT_TOKEN")
+                    .expect("SLACK_BOT_TOKEN must be set"),
+                app_token: std::env::var("SLACK_APP_TOKEN")
+                    .expect("SLACK_APP_TOKEN must be set"),
             },
             other => panic!("Unknown MESSAGING_BACKEND: {}", other),
         };

@@ -18,6 +18,7 @@ use tracing::{error, info};
 
 use crate::config::{Config, MessagingBackend};
 use crate::messaging::bluebubbles::{BlueBubblesConfig, BlueBubblesService};
+use crate::messaging::slack::{SlackConfig, SlackService};
 use crate::messaging::{IncomingMessage, MessagingService};
 use crate::ollama::OllamaConfig;
 
@@ -61,6 +62,20 @@ async fn main() {
                     password,
                     listen_host,
                     listen_port,
+                },
+                http_client.clone(),
+            );
+
+            run_with_service(service, &ollama_config, &http_client).await;
+        }
+        MessagingBackend::Slack {
+            bot_token,
+            app_token,
+        } => {
+            let service = SlackService::new(
+                SlackConfig {
+                    bot_token,
+                    app_token,
                 },
                 http_client.clone(),
             );

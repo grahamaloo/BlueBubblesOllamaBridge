@@ -27,3 +27,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # For loading config from environment variables / .env files.
 dotenvy = "0.15"
 log = "0.4.29"
+
+# WebSocket client — used by the Slack Socket Mode backend.
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"

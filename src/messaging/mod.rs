@@ -1,4 +1,5 @@
 pub mod bluebubbles;
+pub mod slack;
 
 use std::future::Future;
 use std::pin::Pin;
