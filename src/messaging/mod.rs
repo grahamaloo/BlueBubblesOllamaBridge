@@ -15,6 +15,13 @@ pub struct IncomingMessage {
     pub sender: Option<String>,
     /// The text content of the message.
     pub text: String,
+    /// Backend-specific thread identifier for threaded conversations.
+    /// For Slack this is `thread_ts`. Backends without threading set this to `None`.
+    pub thread_id: Option<String>,
+    /// Conversation history for this thread, as (role, content) pairs.
+    /// The backend fetches this from the platform API (e.g. Slack `conversations.replies`).
+    /// Roles are "user" or "assistant". Does not include the system prompt.
+    pub conversation_history: Vec<(String, String)>,
 }
 
 /// A message to send back through the messaging platform.
@@ -24,6 +31,9 @@ pub struct OutgoingMessage {
     pub chat_id: String,
     /// The text content to send.
     pub text: String,
+    /// If set, the backend should reply within this thread.
+    /// e.g., for Slack this becomes the `thread_ts` parameter on `chat.postMessage`.
+    pub thread_id: Option<String>,
 }
 
 pub type MessagingError = Box<dyn std::error::Error + Send + Sync>;

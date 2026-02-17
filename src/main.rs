@@ -14,7 +14,7 @@ mod messaging;
 mod ollama;
 
 use reqwest::Client;
-use tracing::{error, info};
+use tracing::{debug, error, info};
 
 use crate::config::{Config, MessagingBackend};
 use crate::messaging::bluebubbles::{BlueBubblesConfig, BlueBubblesService};
@@ -28,8 +28,8 @@ async fn main() {
 
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::from_default_env()
-                .add_directive("ping_ollama=info".parse().unwrap()),
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "ping_ollama=info".parse().unwrap()),
         )
         .init();
 
@@ -47,6 +47,10 @@ async fn main() {
         ollama_model = %ollama_config.model,
         "Starting PingOllama"
     );
+    debug!(
+        system_prompt = %ollama_config.system_prompt,
+        "Loaded system prompt"
+    );
 
     // Build the messaging service based on the configured backend
     match config.messaging {
@@ -56,6 +60,14 @@ async fn main() {
             listen_host,
             listen_port,
         } => {
+            debug!(
+                backend = "bluebubbles",
+                server_url = %server_url,
+                listen_host = %listen_host,
+                listen_port = %listen_port,
+                "Loaded messaging config"
+            );
+
             let service = BlueBubblesService::new(
                 BlueBubblesConfig {
                     server_url,
@@ -72,6 +84,11 @@ async fn main() {
             bot_token,
             app_token,
         } => {
+            debug!(
+                backend = "slack",
+                "Loaded messaging config"
+            );
+
             let service = SlackService::new(
                 SlackConfig {
                     bot_token,

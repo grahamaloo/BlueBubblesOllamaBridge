@@ -149,6 +149,8 @@ fn parse_message(payload: serde_json::Value) -> Result<Option<IncomingMessage>, 
         chat_id: chat_guid,
         sender: None,
         text: text.to_string(),
+        thread_id: None,
+        conversation_history: vec![("user".to_string(), text.to_string())],
     }))
 }
 
