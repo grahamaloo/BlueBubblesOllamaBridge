@@ -114,16 +114,29 @@ impl MessagingService for SlackService {
                     }
                 };
 
+                if msg.is_ping() || msg.is_pong() || msg.is_close() {
+                    debug!("Received WebSocket control frame, skipping");
+                    continue;
+                }
+
                 let text = match msg.into_text() {
                     Ok(t) => t,
-                    Err(_) => continue, // skip non-text frames (ping/pong/binary)
+                    Err(_) => continue, // skip binary frames
                 };
 
-                if text.is_empty() {
+                if text.trim().is_empty() {
                     continue;
                 }
 
                 debug!("Received WebSocket frame: {}", text);
+
+                // Slack sends a `hello` message on connect that has no envelope_id.
+                if let Ok(generic) = serde_json::from_str::<serde_json::Value>(&text) {
+                    if generic.get("type").and_then(|t| t.as_str()) == Some("hello") {
+                        debug!("Received Slack hello, connection is healthy");
+                        continue;
+                    }
+                }
 
                 let envelope: SocketEnvelope = match serde_json::from_str(&text) {
                     Ok(e) => e,
